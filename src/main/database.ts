@@ -54,12 +54,31 @@ export async function initDatabase(): Promise<void> {
   try {
     db.run("ALTER TABLE expenses ADD COLUMN type TEXT DEFAULT 'expense'")
   } catch {
-    // Column already exists (SQLite doesn't support IF NOT EXISTS for ALTER)
+    // Column already exists
   }
+
+  // Migrate: add icon column to user_categories
+  try {
+    db.run("ALTER TABLE user_categories ADD COLUMN icon TEXT DEFAULT ''")
+  } catch {
+    // Column already exists
+  }
+
+  // User-defined categories table
+  db.run(`
+    CREATE TABLE IF NOT EXISTS user_categories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      type TEXT NOT NULL,
+      name TEXT NOT NULL,
+      children TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now', 'localtime'))
+    )
+  `)
 
   // Create indexes
   db.run('CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(date)')
   db.run('CREATE INDEX IF NOT EXISTS idx_expenses_category1 ON expenses(category1)')
+  db.run('CREATE INDEX IF NOT EXISTS idx_user_categories_type ON user_categories(type)')
 
   // Persist initial state
   persistDb()

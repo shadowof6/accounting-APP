@@ -151,6 +151,46 @@ function setupIpcHandlers(): void {
     const rows = queryAll("SELECT DISTINCT strftime('%Y', date) as year FROM expenses ORDER BY year DESC")
     return rows.map(r => parseInt(r.year as string))
   })
+
+  // ── Category management ──
+
+  // List user-defined categories
+  ipcMain.handle('category:list', (_event, type?: string) => {
+    let sql = 'SELECT * FROM user_categories'
+    const params: string[] = []
+    if (type) {
+      sql += ' WHERE type = ?'
+      params.push(type)
+    }
+    sql += ' ORDER BY id ASC'
+    return queryAll(sql, params)
+  })
+
+  // Add user-defined category
+  ipcMain.handle('category:add', (_event, record: { type: string; name: string; children: string[]; icon?: string }) => {
+    const childrenJson = JSON.stringify(record.children)
+    const result = runSql(
+      'INSERT INTO user_categories (type, name, children, icon) VALUES (?, ?, ?, ?)',
+      [record.type, record.name, childrenJson, record.icon || '']
+    )
+    return { id: result.lastInsertRowid }
+  })
+
+  // Update user-defined category
+  ipcMain.handle('category:update', (_event, record: { id: number; name: string; children: string[]; icon?: string }) => {
+    const childrenJson = JSON.stringify(record.children)
+    runSql(
+      'UPDATE user_categories SET name = ?, children = ?, icon = ? WHERE id = ?',
+      [record.name, childrenJson, record.icon || '', record.id]
+    )
+    return { success: true }
+  })
+
+  // Delete user-defined category
+  ipcMain.handle('category:delete', (_event, id: number) => {
+    runSql('DELETE FROM user_categories WHERE id = ?', [id])
+    return { success: true }
+  })
 }
 
 app.whenReady().then(async () => {

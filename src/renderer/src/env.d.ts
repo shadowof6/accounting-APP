@@ -63,6 +63,21 @@ declare global {
       }>>
 
       getYears: () => Promise<number[]>
+
+      listCategories: (type?: string) => Promise<Array<{
+        id: number
+        type: string
+        name: string
+        children: string
+        icon: string
+        created_at: string
+      }>>
+
+      addCategory: (record: { type: string; name: string; children: string[]; icon?: string }) => Promise<{ id: number }>
+
+      updateCategory: (record: { id: number; name: string; children: string[]; icon?: string }) => Promise<{ success: boolean }>
+
+      deleteCategory: (id: number) => Promise<{ success: boolean }>
     }
   }
 }

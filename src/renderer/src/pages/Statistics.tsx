@@ -7,6 +7,7 @@ import { PieChart, BarChart } from 'echarts/charts'
 import { TitleComponent, TooltipComponent, LegendComponent, GridComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import dayjs from 'dayjs'
+import { getCategoryIcon } from '../data/categories'
 
 echarts.use([
   PieChart, BarChart,
@@ -99,7 +100,7 @@ function Statistics(): JSX.Element {
           formatter: '{b}: {d}%'
         },
         data: stats.map(s => ({
-          name: s.category1,
+          name: `${getCategoryIcon(s.category1)} ${s.category1}`,
           value: s.total,
           itemStyle: { color: categoryColors[s.category1] || '#8c8c8c' }
         }))
@@ -126,7 +127,7 @@ function Statistics(): JSX.Element {
     },
     xAxis: {
       type: 'category' as const,
-      data: stats.map(s => s.category1),
+      data: stats.map(s => `${getCategoryIcon(s.category1)} ${s.category1}`),
       axisLabel: {
         rotate: 30,
         fontSize: 12

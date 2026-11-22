@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Form, Select, InputNumber, Input, DatePicker, Button, message, Card } from 'antd'
+import { Form, Select, InputNumber, Input, DatePicker, Button, message, Card, Spin } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import dayjs, { Dayjs } from 'dayjs'
-import { expenseCategories, getSubCategories } from '../data/categories'
+import { getSubCategories, getCategoryIcon, getSubCategoryIcon } from '../data/categories'
+import { useMergedCategories } from '../hooks/useCategories'
 
 interface ExpenseForm {
   amount: number
@@ -16,10 +17,11 @@ function AddExpense(): JSX.Element {
   const [form] = Form.useForm<ExpenseForm>()
   const [subCategories, setSubCategories] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
+  const { categories, loading: catLoading } = useMergedCategories('expense')
 
   const handleCategory1Change = (value: string): void => {
     form.setFieldValue('category2', undefined)
-    setSubCategories(getSubCategories(value))
+    setSubCategories(getSubCategories(value, categories))
   }
 
   const handleSubmit = async (values: ExpenseForm): Promise<void> => {
@@ -45,6 +47,11 @@ function AddExpense(): JSX.Element {
 
   return (
     <Card title="记一笔" style={{ maxWidth: 600, margin: '0 auto' }}>
+      {catLoading ? (
+        <div style={{ textAlign: 'center', padding: 40 }}>
+          <Spin />
+        </div>
+      ) : (
       <Form
         form={form}
         layout="vertical"
@@ -76,7 +83,7 @@ function AddExpense(): JSX.Element {
           <Select
             placeholder="选择大类"
             onChange={handleCategory1Change}
-            options={expenseCategories.map(c => ({ value: c.name, label: c.name }))}
+            options={categories.map(c => ({ value: c.name, label: `${c.icon} ${c.name}` }))}
             size="large"
           />
         </Form.Item>
@@ -89,7 +96,7 @@ function AddExpense(): JSX.Element {
           <Select
             placeholder="选择小类"
             disabled={subCategories.length === 0}
-            options={subCategories.map(s => ({ value: s, label: s }))}
+            options={subCategories.map(s => ({ value: s, label: `${getSubCategoryIcon(s)} ${s}` }))}
             size="large"
           />
         </Form.Item>
@@ -127,6 +134,7 @@ function AddExpense(): JSX.Element {
           </Button>
         </Form.Item>
       </Form>
+      )}
     </Card>
   )
 }

@@ -4,22 +4,25 @@ import {
   PlusCircleOutlined,
   DollarCircleOutlined,
   UnorderedListOutlined,
-  PieChartOutlined
+  PieChartOutlined,
+  SettingOutlined
 } from '@ant-design/icons'
 import AddExpense from './pages/AddExpense'
 import AddIncome from './pages/AddIncome'
 import ExpenseList from './pages/ExpenseList'
 import Statistics from './pages/Statistics'
+import CategoryManager from './pages/CategoryManager'
 
 const { Header, Sider, Content } = Layout
 
-type PageKey = 'add-expense' | 'add-income' | 'list' | 'stats'
+type PageKey = 'add-expense' | 'add-income' | 'list' | 'stats' | 'categories'
 
 const pageTitles: Record<PageKey, string> = {
   'add-expense': '记支出 - 记录每一笔花销',
   'add-income': '记收入 - 记录每一笔进账',
   'list': '收支明细',
-  'stats': '分类统计'
+  'stats': '分类统计',
+  'categories': '分类管理'
 }
 
 function App(): JSX.Element {
@@ -38,6 +41,8 @@ function App(): JSX.Element {
         return <ExpenseList />
       case 'stats':
         return <Statistics />
+      case 'categories':
+        return <CategoryManager />
       default:
         return <AddExpense />
     }
@@ -81,6 +86,11 @@ function App(): JSX.Element {
             },
             {
               type: 'divider'
+            },
+            {
+              key: 'categories',
+              icon: <SettingOutlined />,
+              label: '分类管理'
             },
             {
               key: 'list',

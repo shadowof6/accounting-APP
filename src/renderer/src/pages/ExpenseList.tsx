@@ -9,7 +9,7 @@ import {
 } from '@ant-design/icons'
 import dayjs, { Dayjs } from 'dayjs'
 import type { ColumnsType } from 'antd/es/table'
-import { expenseCategories, incomeCategories, getSubCategories } from '../data/categories'
+import { expenseCategories, incomeCategories, getSubCategories, parseUserCategories, Category, getCategoryIcon, getSubCategoryIcon } from '../data/categories'
 
 interface ExpenseRecord {
   id: number
@@ -53,6 +53,8 @@ function ExpenseList(): JSX.Element {
   const [editingRecord, setEditingRecord] = useState<ExpenseRecord | null>(null)
   const [editForm] = Form.useForm()
   const [editSubCategories, setEditSubCategories] = useState<string[]>([])
+  const [mergedExpenseCats, setMergedExpenseCats] = useState<Category[]>(expenseCategories)
+  const [mergedIncomeCats, setMergedIncomeCats] = useState<Category[]>(incomeCategories)
 
   const fetchExpenses = useCallback(async () => {
     setLoading(true)
@@ -85,6 +87,20 @@ function ExpenseList(): JSX.Element {
     fetchYears()
   }, [fetchExpenses, fetchYears])
 
+  // Load merged categories for the edit modal
+  useEffect(() => {
+    (async () => {
+      try {
+        const expenseUser = await window.api.listCategories('expense')
+        const incomeUser = await window.api.listCategories('income')
+        setMergedExpenseCats(parseUserCategories(expenseUser, expenseCategories))
+        setMergedIncomeCats(parseUserCategories(incomeUser, incomeCategories))
+      } catch {
+        // Keep built-in only
+      }
+    })()
+  }, [])
+
   const handleDelete = async (id: number): Promise<void> => {
     try {
       await window.api.deleteExpense(id)
@@ -97,7 +113,8 @@ function ExpenseList(): JSX.Element {
 
   const handleEdit = (record: ExpenseRecord): void => {
     setEditingRecord(record)
-    setEditSubCategories(getSubCategories(record.category1))
+    const allCats = record.type === 'income' ? mergedIncomeCats : mergedExpenseCats
+    setEditSubCategories(getSubCategories(record.category1, allCats))
     editForm.setFieldsValue({
       amount: record.amount,
       category1: record.category1,
@@ -108,9 +125,9 @@ function ExpenseList(): JSX.Element {
     setEditModalOpen(true)
   }
 
-  const getEditCategories = (): Array<{ name: string; children: string[] }> => {
+  const getEditCategories = (): Category[] => {
     if (!editingRecord) return expenseCategories
-    return editingRecord.type === 'income' ? incomeCategories : expenseCategories
+    return editingRecord.type === 'income' ? mergedIncomeCats : mergedExpenseCats
   }
 
   const handleEditSubmit = async (): Promise<void> => {
@@ -216,7 +233,7 @@ function ExpenseList(): JSX.Element {
           <Tag color={categoryColors[record.category1] || 'default'}>
             {record.category1}
           </Tag>
-          <span>{record.category2}</span>
+          <span>{getSubCategoryIcon(record.category2)} {record.category2}</span>
         </Space>
       )
     },
@@ -375,10 +392,11 @@ function ExpenseList(): JSX.Element {
             rules={[{ required: true }]}
           >
             <Select
-              options={getEditCategories().map(c => ({ value: c.name, label: c.name }))}
+              options={getEditCategories().map(c => ({ value: c.name, label: `${c.icon} ${c.name}` }))}
               onChange={(val) => {
                 editForm.setFieldValue('category2', undefined)
-                setEditSubCategories(getSubCategories(val))
+                const allCats = editingRecord?.type === 'income' ? mergedIncomeCats : mergedExpenseCats
+                setEditSubCategories(getSubCategories(val, allCats))
               }}
             />
           </Form.Item>
@@ -387,7 +405,7 @@ function ExpenseList(): JSX.Element {
             label="二级分类"
             rules={[{ required: true }]}
           >
-            <Select options={editSubCategories.map(s => ({ value: s, label: s }))} />
+            <Select options={editSubCategories.map(s => ({ value: s, label: `${getSubCategoryIcon(s)} ${s}` }))} />
           </Form.Item>
           <Form.Item name="date" label="日期" rules={[{ required: true }]}>
             <DatePicker style={{ width: '100%' }} />
