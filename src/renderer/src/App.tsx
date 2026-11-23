@@ -12,17 +12,19 @@ import AddIncome from './pages/AddIncome'
 import ExpenseList from './pages/ExpenseList'
 import Statistics from './pages/Statistics'
 import CategoryManager from './pages/CategoryManager'
+import SnakeGame from './pages/SnakeGame'
 
 const { Header, Sider, Content } = Layout
 
-type PageKey = 'add-expense' | 'add-income' | 'list' | 'stats' | 'categories'
+type PageKey = 'add-expense' | 'add-income' | 'list' | 'stats' | 'categories' | 'snake'
 
 const pageTitles: Record<PageKey, string> = {
   'add-expense': '记支出 - 记录每一笔花销',
   'add-income': '记收入 - 记录每一笔进账',
   'list': '收支明细',
   'stats': '分类统计',
-  'categories': '分类管理'
+  'categories': '分类管理',
+  'snake': '🐍 贪吃蛇 - 休息一下'
 }
 
 function App(): JSX.Element {
@@ -43,6 +45,8 @@ function App(): JSX.Element {
         return <Statistics />
       case 'categories':
         return <CategoryManager />
+      case 'snake':
+        return <SnakeGame />
       default:
         return <AddExpense />
     }
@@ -101,6 +105,14 @@ function App(): JSX.Element {
               key: 'stats',
               icon: <PieChartOutlined />,
               label: '分类统计'
+            },
+            {
+              type: 'divider'
+            },
+            {
+              key: 'snake',
+              icon: <span>🐍</span>,
+              label: '贪吃蛇'
             }
           ]}
         />
