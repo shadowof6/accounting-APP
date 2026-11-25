@@ -67,7 +67,7 @@ export function getCategoryIcon(name: string, fallback?: string): string {
   return CATEGORY_ICONS[name] || fallback || '📌'
 }
 
-/** Get icon for a subcategory name */
+/** 根据子分类名称（如"早餐"）找到对应的 emoji 图标，找不到则返回 📎 作为默认图标 */
 export function getSubCategoryIcon(name: string): string {
   return SUBCATEGORY_ICONS[name] || '📎'
 }
@@ -185,7 +185,7 @@ export function parseUserCategories(
   return [...merged, ...standalone]
 }
 
-/** Default emoji options for user-defined category icons */
+/** 用户创建自定义分类时可选的 emoji 图标列表，按常用类别排序（餐饮→出行→购物→...） */
 export const ICON_OPTIONS = [
   '🍽️', '🚗', '🏠', '🛒', '💊', '📚', '🎮', '🎁', '💰', '📦',
   '💼', '📈', '💻', '🧧', '📋', '📥', '🐾', '🏃', '🎓', '✈️',

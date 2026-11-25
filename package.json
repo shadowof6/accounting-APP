@@ -9,7 +9,10 @@
     "preview": "cross-env ELECTRON_RUN_AS_NODE= electron-vite preview",
     "package": "cross-env ELECTRON_RUN_AS_NODE= electron-vite build && cross-env ELECTRON_RUN_AS_NODE= electron-builder --win --mac",
     "package:win": "cross-env ELECTRON_RUN_AS_NODE= electron-vite build && cross-env ELECTRON_RUN_AS_NODE= electron-builder --win",
-    "package:mac": "cross-env ELECTRON_RUN_AS_NODE= electron-vite build && cross-env ELECTRON_RUN_AS_NODE= electron-builder --mac"
+    "package:mac": "cross-env ELECTRON_RUN_AS_NODE= electron-vite build && cross-env ELECTRON_RUN_AS_NODE= electron-builder --mac",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:ui": "vitest --ui"
   },
   "author": "",
   "license": "MIT",
@@ -27,14 +30,19 @@
   "devDependencies": {
     "@electron-toolkit/utils": "^4.0.0",
     "@electron/rebuild": "^4.2.1",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "@vitest/ui": "^5.1.1",
     "cross-env": "^10.1.0",
     "electron": "^33.4.11",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "jsdom": "^29.1.1",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
   }
 }

@@ -1,3 +1,15 @@
+/**
+ * 收支明细页面 — 查看、筛选、编辑、删除、导出所有收支记录
+ *
+ * 核心功能：
+ * - 列表展示：按日期倒序显示所有记录，分页 20 条/页
+ * - 筛选：年份、月份、类型（支出/收入）、关键词搜索备注
+ * - 编辑：弹窗修改金额、分类、日期、备注
+ * - 删除：确认后删除记录
+ * - 导出：将当前筛选结果导出为 CSV 文件下载
+ *
+ * 数据流：页面挂载 → fetchExpenses() → IPC 请求主进程 → 数据库查询 → 返回列表
+ */
 import { useState, useEffect, useCallback } from 'react'
 import {
   Table, Select, Input, Button, Space, Popconfirm,
@@ -11,6 +23,7 @@ import dayjs, { Dayjs } from 'dayjs'
 import type { ColumnsType } from 'antd/es/table'
 import { expenseCategories, incomeCategories, getSubCategories, parseUserCategories, Category, getCategoryIcon, getSubCategoryIcon } from '../data/categories'
 
+/** 数据库中一条收支记录 */
 interface ExpenseRecord {
   id: number
   amount: number
@@ -18,44 +31,46 @@ interface ExpenseRecord {
   category2: string
   note: string
   date: string
-  type: string
+  type: string        // 'expense' | 'income'
   created_at: string
 }
 
+/** 一级分类对应的标签颜色 — 用来给每条记录的可视化分类标签着色 */
 const categoryColors: Record<string, string> = {
-  '餐饮饮食': 'orange',
-  '交通出行': 'blue',
-  '住房居住': 'volcano',
-  '购物消费': 'magenta',
-  '医疗健康': 'green',
-  '教育学习': 'cyan',
-  '休闲娱乐': 'purple',
-  '人情往来': 'red',
-  '金融保险': 'gold',
+  '餐饮饮食': 'orange', '交通出行': 'blue', '住房居住': 'volcano',
+  '购物消费': 'magenta', '医疗健康': 'green', '教育学习': 'cyan',
+  '休闲娱乐': 'purple', '人情往来': 'red', '金融保险': 'gold',
   '其他支出': 'default',
-  '工资薪金': 'green',
-  '投资理财': 'gold',
-  '副业兼职': 'cyan',
-  '红包礼金': 'red',
-  '报销退款': 'blue',
-  '其他收入': 'default'
+  '工资薪金': 'green', '投资理财': 'gold', '副业兼职': 'cyan',
+  '红包礼金': 'red', '报销退款': 'blue', '其他收入': 'default'
 }
 
 function ExpenseList(): JSX.Element {
+  // ── 列表数据状态 ──
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([])
   const [years, setYears] = useState<number[]>([])
   const [loading, setLoading] = useState(false)
+
+  // ── 筛选条件 ──
   const [selectedYear, setSelectedYear] = useState<number | undefined>(dayjs().year())
   const [selectedMonth, setSelectedMonth] = useState<number | undefined>(undefined)
   const [keyword, setKeyword] = useState('')
   const [typeFilter, setTypeFilter] = useState<string | undefined>(undefined)
+
+  // ── 编辑弹窗状态 ──
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [editingRecord, setEditingRecord] = useState<ExpenseRecord | null>(null)
   const [editForm] = Form.useForm()
   const [editSubCategories, setEditSubCategories] = useState<string[]>([])
+
+  // ── 合并后的分类（内置 + 用户自定义），编辑弹窗中下拉选择时用 ──
   const [mergedExpenseCats, setMergedExpenseCats] = useState<Category[]>(expenseCategories)
   const [mergedIncomeCats, setMergedIncomeCats] = useState<Category[]>(incomeCategories)
 
+  /**
+   * 从主进程拉取记录列表
+   * 筛选条件变化时自动重新请求（通过 useCallback 的依赖数组）
+   */
   const fetchExpenses = useCallback(async () => {
     setLoading(true)
     try {
@@ -73,21 +88,23 @@ function ExpenseList(): JSX.Element {
     }
   }, [selectedYear, selectedMonth, keyword, typeFilter])
 
+  /** 拉取有数据的所有年份（用于年份下拉框） */
   const fetchYears = useCallback(async () => {
     try {
       const data = await window.api.getYears()
       setYears(data)
     } catch {
-      // ignore
+      // 获取年份失败不弹错误，用空列表即可
     }
   }, [])
 
+  // 页面加载 + 筛选条件变化时触发数据拉取
   useEffect(() => {
     fetchExpenses()
     fetchYears()
   }, [fetchExpenses, fetchYears])
 
-  // Load merged categories for the edit modal
+  // 加载用户自定义分类（编辑弹窗中需要用合并后的分类列表）
   useEffect(() => {
     (async () => {
       try {
@@ -96,11 +113,14 @@ function ExpenseList(): JSX.Element {
         setMergedExpenseCats(parseUserCategories(expenseUser, expenseCategories))
         setMergedIncomeCats(parseUserCategories(incomeUser, incomeCategories))
       } catch {
-        // Keep built-in only
+        // 加载失败用内置分类即可
       }
     })()
   }, [])
 
+  // ── 操作函数 ──
+
+  /** 删除一条记录 */
   const handleDelete = async (id: number): Promise<void> => {
     try {
       await window.api.deleteExpense(id)
@@ -111,6 +131,7 @@ function ExpenseList(): JSX.Element {
     }
   }
 
+  /** 打开编辑弹窗，填充当前记录的值 */
   const handleEdit = (record: ExpenseRecord): void => {
     setEditingRecord(record)
     const allCats = record.type === 'income' ? mergedIncomeCats : mergedExpenseCats
@@ -125,11 +146,13 @@ function ExpenseList(): JSX.Element {
     setEditModalOpen(true)
   }
 
+  /** 根据当前编辑记录的类型返回对应的分类列表 */
   const getEditCategories = (): Category[] => {
     if (!editingRecord) return expenseCategories
     return editingRecord.type === 'income' ? mergedIncomeCats : mergedExpenseCats
   }
 
+  /** 提交编辑弹窗 — 更新数据库中的记录 */
   const handleEditSubmit = async (): Promise<void> => {
     try {
       const values = await editForm.validateFields()
@@ -148,11 +171,19 @@ function ExpenseList(): JSX.Element {
       setEditingRecord(null)
       fetchExpenses()
     } catch (err) {
-      if (err && typeof err === 'object' && 'errorFields' in err) return // form validation
+      // 表单校验失败时 err.errorFields 存在，不是真正错误，不用弹提示
+      if (err && typeof err === 'object' && 'errorFields' in err) return
       message.error('修改失败：' + String(err))
     }
   }
 
+  /**
+   * 导出当前筛选结果为 CSV 文件
+   *
+   * CSV 是纯文本表格格式，可以用 Excel / WPS 打开。
+   * 流程：请求数据 → 拼成 CSV 文本 → 用 Blob 创建文件 → 触发浏览器下载
+   * BOM (﻿) 是 UTF-8 编码标记，确保 Excel 不乱码
+   */
   const handleExport = async (): Promise<void> => {
     try {
       const data = await window.api.exportCsv(selectedYear, selectedMonth)
@@ -165,19 +196,20 @@ function ExpenseList(): JSX.Element {
         r.category2,
         r.note
       ])
+      // 拼成 CSV 文本：每行用逗号分隔，每个单元格用双引号包裹（防止内容中有逗号）
       const csvContent = [headers, ...rows]
         .map(row => row.map(cell => `"${cell}"`).join(','))
         .join('\n')
 
-      // Use Blob and download
       const bom = '﻿'
       const blob = new Blob([bom + csvContent], { type: 'text/csv;charset=utf-8' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
+      // 文件名含筛选条件
       const filename = selectedMonth
-        ? `支出记录_${selectedYear}年${selectedMonth}月.csv`
-        : `支出记录_${selectedYear}年.csv`
+        ? `收支记录_${selectedYear}年${selectedMonth}月.csv`
+        : `收支记录_${selectedYear}年.csv`
       a.download = filename
       a.click()
       URL.revokeObjectURL(url)
@@ -187,25 +219,21 @@ function ExpenseList(): JSX.Element {
     }
   }
 
+  /** 生成 1-12 月的选项列表 */
   const monthOptions = Array.from({ length: 12 }, (_, i) => ({
     value: i + 1,
     label: `${i + 1}月`
   }))
 
+  // ── 表格列定义 ──
   const columns: ColumnsType<ExpenseRecord> = [
     {
-      title: '日期',
-      dataIndex: 'date',
-      key: 'date',
-      width: 110,
+      title: '日期', dataIndex: 'date', key: 'date', width: 110,
       sorter: (a, b) => a.date.localeCompare(b.date),
       defaultSortOrder: 'descend'
     },
     {
-      title: '类型',
-      dataIndex: 'type',
-      key: 'type',
-      width: 70,
+      title: '类型', dataIndex: 'type', key: 'type', width: 70,
       render: (type: string) => (
         <Tag color={type === 'income' ? 'green' : 'red'}>
           {type === 'income' ? '收入' : '支出'}
@@ -213,10 +241,8 @@ function ExpenseList(): JSX.Element {
       )
     },
     {
-      title: '金额',
-      dataIndex: 'amount',
-      key: 'amount',
-      width: 110,
+      title: '金额', dataIndex: 'amount', key: 'amount', width: 110,
+      // 收入绿色 + 号，支出红色 - 号
       render: (amount: number, record: ExpenseRecord) => (
         <span style={{ fontWeight: 600, color: record.type === 'income' ? '#52c41a' : '#ff4d4f' }}>
           {record.type === 'income' ? '+' : '-'}¥{amount.toFixed(2)}
@@ -225,9 +251,7 @@ function ExpenseList(): JSX.Element {
       sorter: (a, b) => a.amount - b.amount
     },
     {
-      title: '分类',
-      key: 'category',
-      width: 200,
+      title: '分类', key: 'category', width: 200,
       render: (_: unknown, record: ExpenseRecord) => (
         <Space size={4}>
           <Tag color={categoryColors[record.category1] || 'default'}>
@@ -238,107 +262,66 @@ function ExpenseList(): JSX.Element {
       )
     },
     {
-      title: '备注',
-      dataIndex: 'note',
-      key: 'note',
+      title: '备注', dataIndex: 'note', key: 'note',
       ellipsis: true,
       render: (note: string) => note || '-'
     },
     {
-      title: '操作',
-      key: 'action',
-      width: 140,
+      title: '操作', key: 'action', width: 140,
       render: (_: unknown, record: ExpenseRecord) => (
         <Space>
-          <Button
-            type="link"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => handleEdit(record)}
-          >
-            编辑
-          </Button>
+          <Button type="link" size="small" icon={<EditOutlined />}
+            onClick={() => handleEdit(record)}>编辑</Button>
           <Popconfirm
             title="确定删除这条记录吗？"
             onConfirm={() => handleDelete(record.id)}
-            okText="删除"
-            cancelText="取消"
+            okText="删除" cancelText="取消"
           >
-            <Button type="link" size="small" danger icon={<DeleteOutlined />}>
-              删除
-            </Button>
+            <Button type="link" size="small" danger icon={<DeleteOutlined />}>删除</Button>
           </Popconfirm>
         </Space>
       )
     }
   ]
 
+  // 当前列表所有记录的金额合计（只累加当前页显示的数据）
   const totalAmount = expenses.reduce((sum, e) => sum + e.amount, 0)
 
   return (
     <div>
+      {/* ── 筛选栏 ── */}
       <Card style={{ marginBottom: 16 }}>
         <Row gutter={[16, 16]} align="middle">
           <Col>
-            <Select
-              placeholder="年份"
-              allowClear
-              style={{ width: 100 }}
-              value={selectedYear}
-              onChange={setSelectedYear}
-              options={years.map(y => ({ value: y, label: `${y}年` }))}
-            />
+            <Select placeholder="年份" allowClear style={{ width: 100 }}
+              value={selectedYear} onChange={setSelectedYear}
+              options={years.map(y => ({ value: y, label: `${y}年` }))} />
           </Col>
           <Col>
-            <Select
-              placeholder="全部月份"
-              allowClear
-              style={{ width: 120 }}
-              value={selectedMonth}
-              onChange={setSelectedMonth}
-              options={monthOptions}
-            />
+            <Select placeholder="全部月份" allowClear style={{ width: 120 }}
+              value={selectedMonth} onChange={setSelectedMonth}
+              options={monthOptions} />
           </Col>
           <Col>
-            <Select
-              placeholder="类型"
-              allowClear
-              style={{ width: 100 }}
-              value={typeFilter}
-              onChange={setTypeFilter}
-              options={[
-                { value: 'expense', label: '支出' },
-                { value: 'income', label: '收入' }
-              ]}
-            />
+            <Select placeholder="类型" allowClear style={{ width: 100 }}
+              value={typeFilter} onChange={setTypeFilter}
+              options={[{ value: 'expense', label: '支出' }, { value: 'income', label: '收入' }]} />
           </Col>
           <Col flex="auto">
-            <Input
-              placeholder="搜索备注..."
-              prefix={<SearchOutlined />}
-              value={keyword}
-              onChange={e => setKeyword(e.target.value)}
-              allowClear
-            />
+            <Input placeholder="搜索备注..." prefix={<SearchOutlined />}
+              value={keyword} onChange={e => setKeyword(e.target.value)} allowClear />
           </Col>
           <Col>
             <Space>
-              <Button icon={<ReloadOutlined />} onClick={fetchExpenses}>
-                刷新
-              </Button>
-              <Button
-                type="primary"
-                icon={<ExportOutlined />}
-                onClick={handleExport}
-                disabled={expenses.length === 0}
-              >
-                导出CSV
-              </Button>
+              <Button icon={<ReloadOutlined />} onClick={fetchExpenses}>刷新</Button>
+              <Button type="primary" icon={<ExportOutlined />}
+                onClick={handleExport} disabled={expenses.length === 0}>导出CSV</Button>
             </Space>
           </Col>
         </Row>
       </Card>
 
+      {/* ── 记录表格 ── */}
       <Card
         title={
           <span>
@@ -368,43 +351,34 @@ function ExpenseList(): JSX.Element {
         />
       </Card>
 
-      {/* Edit Modal */}
+      {/* ── 编辑弹窗 ── */}
       <Modal
         title="编辑记录"
         open={editModalOpen}
         onOk={handleEditSubmit}
         onCancel={() => { setEditModalOpen(false); setEditingRecord(null) }}
-        okText="保存"
-        cancelText="取消"
+        okText="保存" cancelText="取消"
         destroyOnClose
       >
         <Form form={editForm} layout="vertical">
-          <Form.Item
-            name="amount"
-            label="金额（元）"
-            rules={[{ required: true, message: '请输入金额' }]}
-          >
+          <Form.Item name="amount" label="金额（元）"
+            rules={[{ required: true, message: '请输入金额' }]}>
             <InputNumber prefix="¥" precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item
-            name="category1"
-            label="一级分类"
-            rules={[{ required: true }]}
-          >
+          <Form.Item name="category1" label="一级分类"
+            rules={[{ required: true }]}>
             <Select
               options={getEditCategories().map(c => ({ value: c.name, label: `${c.icon} ${c.name}` }))}
               onChange={(val) => {
+                // 切换一级分类时重置二级分类
                 editForm.setFieldValue('category2', undefined)
                 const allCats = editingRecord?.type === 'income' ? mergedIncomeCats : mergedExpenseCats
                 setEditSubCategories(getSubCategories(val, allCats))
               }}
             />
           </Form.Item>
-          <Form.Item
-            name="category2"
-            label="二级分类"
-            rules={[{ required: true }]}
-          >
+          <Form.Item name="category2" label="二级分类"
+            rules={[{ required: true }]}>
             <Select options={editSubCategories.map(s => ({ value: s, label: `${getSubCategoryIcon(s)} ${s}` }))} />
           </Form.Item>
           <Form.Item name="date" label="日期" rules={[{ required: true }]}>

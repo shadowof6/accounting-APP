@@ -1,3 +1,12 @@
+/**
+ * 记收入页面 — 填写一笔收入记录
+ *
+ * 和记支出页面逻辑完全相同，区别在于：
+ * - 分类使用收入分类（工资、投资、副业等 6 大类）
+ * - 提交时 type 固定为 'income'
+ * - 调用的仍是 window.api.addExpense（API 名保持 addExpense 是历史原因，
+ *   主进程通过 record.type 字段区分支出和收入）
+ */
 import { useState } from 'react'
 import { Form, Select, InputNumber, Input, DatePicker, Button, message, Card, Spin } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
@@ -5,6 +14,7 @@ import dayjs, { Dayjs } from 'dayjs'
 import { getSubCategories, getCategoryIcon, getSubCategoryIcon } from '../data/categories'
 import { useMergedCategories } from '../hooks/useCategories'
 
+/** 表单字段类型 */
 interface IncomeForm {
   amount: number
   category1: string
@@ -17,13 +27,16 @@ function AddIncome(): JSX.Element {
   const [form] = Form.useForm<IncomeForm>()
   const [subCategories, setSubCategories] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
+  // 注意：这里用 'income' 加载收入分类
   const { categories, loading: catLoading } = useMergedCategories('income')
 
+  /** 一级分类切换 → 加载对应的二级分类 */
   const handleCategory1Change = (value: string): void => {
     form.setFieldValue('category2', undefined)
     setSubCategories(getSubCategories(value, categories))
   }
 
+  /** 提交表单 → type 固定为 'income'，其余和记支出完全一样 */
   const handleSubmit = async (values: IncomeForm): Promise<void> => {
     setLoading(true)
     try {
@@ -109,10 +122,7 @@ function AddIncome(): JSX.Element {
           <DatePicker style={{ width: '100%' }} size="large" />
         </Form.Item>
 
-        <Form.Item
-          name="note"
-          label="备注（可选）"
-        >
+        <Form.Item name="note" label="备注（可选）">
           <Input.TextArea
             placeholder="例如：1月工资"
             rows={2}
