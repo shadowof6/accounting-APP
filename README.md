@@ -28,11 +28,16 @@
 ### 环境要求
 
 - [Node.js](https://nodejs.org/) 18 或以上版本
+- [Git](https://git-scm.com/)（Windows 用户需自带 Git Bash）
 - Windows 10+ 或 macOS 11+
 
 ### 本地运行
 
 ```bash
+# 克隆仓库
+git clone https://github.com/shadowof6/-APP.git
+cd -APP
+
 # 安装依赖
 npm install
 

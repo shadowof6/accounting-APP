@@ -4,7 +4,7 @@
   "description": "个人记账 - 记录每一笔花销",
   "main": "./out/main/index.js",
   "scripts": {
-    "dev": "cross-env ELECTRON_RUN_AS_NODE= electron-vite dev",
+    "dev": "unset ELECTRON_RUN_AS_NODE && electron-vite dev",
     "build": "cross-env ELECTRON_RUN_AS_NODE= electron-vite build",
     "preview": "cross-env ELECTRON_RUN_AS_NODE= electron-vite preview",
     "package": "cross-env ELECTRON_RUN_AS_NODE= electron-vite build && cross-env ELECTRON_RUN_AS_NODE= electron-builder --win --mac",

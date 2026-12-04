@@ -14,7 +14,9 @@ import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { join } from 'path'
 import { initDatabase, queryAll, runSql } from './database'
 
-const isDev = !app.isPackaged
+// When ELECTRON_RUN_AS_NODE is set, electron.app will be undefined at import time.
+// Guard with optional chaining so the module still loads (it just won't set up GUI).
+const isDev = app && !app.isPackaged
 
 let mainWindow: BrowserWindow | null = null
 
@@ -232,24 +234,27 @@ function setupIpcHandlers(): void {
 // Electron 应用生命周期
 // ═══════════════════════════════════════════════
 
-// 应用初始化完成后：打开数据库 → 注册 IPC → 创建窗口
-app.whenReady().then(async () => {
-  await initDatabase()
-  setupIpcHandlers()
-  createWindow()
+// Only set up Electron lifecycle when running in real Electron (not Node.js mode)
+if (app) {
+  // 应用初始化完成后：打开数据库 → 注册 IPC → 创建窗口
+  app.whenReady().then(async () => {
+    await initDatabase()
+    setupIpcHandlers()
+    createWindow()
 
-  // Mac 特有：点 Dock 图标时如果没窗口就新建一个
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow()
+    // Mac 特有：点 Dock 图标时如果没窗口就新建一个
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createWindow()
+      }
+    })
+  })
+
+  // 所有窗口关闭时退出应用
+  // Mac 除外——Mac 上关闭窗口不退出应用，是操作系统惯例
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+      app.quit()
     }
   })
-})
-
-// 所有窗口关闭时退出应用
-// Mac 除外——Mac 上关闭窗口不退出应用，是操作系统惯例
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit()
-  }
-})
+}
